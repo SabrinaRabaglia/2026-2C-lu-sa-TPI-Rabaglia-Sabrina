@@ -206,6 +206,15 @@ export const swaggerSpec = {
                         type: "array",
                         items: { $ref: "#/components/schemas/Mensaje" }
                     },
+                    ultimoMensaje: {
+                        nullable: true,
+                        $ref: "#/components/schemas/Mensaje"
+                    },
+                    pendienteRespuestaOrganizador: {
+                        type: "boolean",
+                        example: true,
+                        description: "Indica si el último mensaje de la conversación fue enviado por el comprador y aún espera respuesta del organizador."
+                    },
                     diasFaltantesParaEvento: {
                         type: "integer",
                         nullable: true,
@@ -736,8 +745,14 @@ export const swaggerSpec = {
                     {
                         name: "organizadorId",
                         in: "query",
-                        description: "ID del organizador titular del evento",
+                        description: "ID del organizador para listar las compras de sus eventos o validar titularidad",
                         schema: { type: "string", format: "uuid" }
+                    },
+                    {
+                        name: "soloConMensajes",
+                        in: "query",
+                        description: "Cuando se consulta por organizadorId, si es true devuelve únicamente las compras con mensajes (bandeja de mensajes del organizador)",
+                        schema: { type: "boolean" }
                     }
                 ],
                 responses: {

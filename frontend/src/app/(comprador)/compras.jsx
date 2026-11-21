@@ -149,65 +149,125 @@ export default function PantallaMisCompras() {
             const portada =
               item.evento?.multimedia?.[0] || PORTADA_POR_DEFECTO;
             const estaConfirmada = item.estado === 'CONFIRMADA';
+            const mensajes = item.mensajes || [];
+            const cantidadMensajes = mensajes.length;
+            const ultimoMensaje =
+              item.ultimoMensaje ||
+              (cantidadMensajes > 0 ? mensajes[cantidadMensajes - 1] : null);
+            const respondioOrganizador = Boolean(
+              ultimoMensaje &&
+                item.evento?.organizador?.id &&
+                ultimoMensaje.usuario?.id === item.evento.organizador.id
+            );
 
             return (
-              <Pressable
-                onPress={() => enrutador.push(`/compra/${item.id}`)}
-                accessibilityRole="button"
-                accessibilityLabel={`Ver compra de ${item.evento?.nombre}`}
-                style={({ pressed }) => [
-                  estilos.tarjetaCompra,
-                  pressed && estilos.tarjetaCompraPresionada,
-                ]}
-              >
-                <Image
-                  source={{ uri: portada }}
-                  alt={`Portada de ${item.evento?.nombre || 'evento'}`}
-                  accessibilityLabel={`Portada de ${item.evento?.nombre || 'evento'}`}
-                  style={estilos.miniatura}
-                  contentFit="cover"
-                />
+              <View style={estilos.tarjetaCompra}>
+                <Pressable
+                  onPress={() => enrutador.push(`/compra/${item.id}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver compra de ${item.evento?.nombre}`}
+                  style={({ pressed }) => [
+                    estilos.filaPrincipalTarjeta,
+                    pressed && estilos.tarjetaCompraPresionada,
+                  ]}
+                >
+                  <Image
+                    source={{ uri: portada }}
+                    alt={`Portada de ${item.evento?.nombre || 'evento'}`}
+                    accessibilityLabel={`Portada de ${item.evento?.nombre || 'evento'}`}
+                    style={estilos.miniatura}
+                    contentFit="cover"
+                  />
 
-                <View style={estilos.cuerpoTarjeta}>
-                  <View style={estilos.filaInsignias}>
-                    <InsigniaEstado estado={item.estado} />
-                    {estaConfirmada ? (
-                      <PastillaDiasFaltantes
-                        fechaEvento={item.evento?.fecha}
-                        diasDesdeBackend={item.diasFaltantesParaEvento}
-                      />
-                    ) : null}
-                    {item.puedeSerReseniada ? (
-                      <View style={estilos.pastillaCalificar}>
-                        <Ionicons
-                          name="star"
-                          size={12}
-                          color={colores.estrella}
+                  <View style={estilos.cuerpoTarjeta}>
+                    <View style={estilos.filaInsignias}>
+                      <InsigniaEstado estado={item.estado} />
+                      {estaConfirmada ? (
+                        <PastillaDiasFaltantes
+                          fechaEvento={item.evento?.fecha}
+                          diasDesdeBackend={item.diasFaltantesParaEvento}
                         />
-                        <Text style={estilos.textoPastillaCalificar}>
-                          Lista para calificar
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
+                      ) : null}
+                      {item.puedeSerReseniada ? (
+                        <View style={estilos.pastillaCalificar}>
+                          <Ionicons
+                            name="star"
+                            size={12}
+                            color={colores.estrella}
+                          />
+                          <Text style={estilos.textoPastillaCalificar}>
+                            Lista para calificar
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
 
-                  <Text style={estilos.tituloEvento} numberOfLines={1}>
-                    {item.evento?.nombre || 'Evento'}
-                  </Text>
-                  <Text style={estilos.fechaEvento}>
-                    {formatearFechaEvento(item.evento?.fecha)}
-                  </Text>
+                    <Text style={estilos.tituloEvento} numberOfLines={1}>
+                      {item.evento?.nombre || 'Evento'}
+                    </Text>
+                    <Text style={estilos.fechaEvento}>
+                      {formatearFechaEvento(item.evento?.fecha)}
+                    </Text>
 
-                  <View style={estilos.filaInferior}>
-                    <Text style={estilos.infoEntrada}>
-                      {item.tipoEntrada?.nombre} × {item.cantidad}
-                    </Text>
-                    <Text style={estilos.textoTotal}>
-                      {formatearMoneda(item.total)}
-                    </Text>
+                    <View style={estilos.filaInferior}>
+                      <Text style={estilos.infoEntrada}>
+                        {item.tipoEntrada?.nombre} × {item.cantidad}
+                      </Text>
+                      <Text style={estilos.textoTotal}>
+                        {formatearMoneda(item.total)}
+                      </Text>
+                    </View>
                   </View>
+                </Pressable>
+
+                <View style={estilos.barraAccionesTarjeta}>
+                  <Pressable
+                    onPress={() => enrutador.push(`/compra/${item.id}`)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ver detalle de compra de ${item.evento?.nombre}`}
+                    style={estilos.botonAccionSecundario}
+                  >
+                    <Ionicons
+                      name="receipt-outline"
+                      size={15}
+                      color={colores.texto}
+                    />
+                    <Text style={estilos.textoAccionSecundario}>
+                      Ver detalle
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => enrutador.push(`/compra/${item.id}/chat`)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Abrir chat de la compra de ${item.evento?.nombre}`}
+                    style={[
+                      estilos.botonAccionChat,
+                      respondioOrganizador && estilos.botonAccionChatDestacado,
+                    ]}
+                  >
+                    <Ionicons
+                      name="chatbubbles-outline"
+                      size={15}
+                      color={
+                        respondioOrganizador
+                          ? colores.textoPrimario
+                          : colores.primarioTextoClaro
+                      }
+                    />
+                    <Text
+                      style={[
+                        estilos.textoAccionChat,
+                        respondioOrganizador && estilos.textoAccionChatDestacado,
+                      ]}
+                    >
+                      {cantidadMensajes > 0
+                        ? `Chat (${cantidadMensajes})`
+                        : 'Chat'}
+                    </Text>
+                  </Pressable>
                 </View>
-              </Pressable>
+              </View>
             );
           }}
         />
@@ -259,14 +319,63 @@ const estilos = StyleSheet.create({
     gap: espaciado.md,
   },
   tarjetaCompra: {
-    flexDirection: 'row',
     backgroundColor: colores.superficie,
     borderRadius: bordes.lg,
     overflow: 'hidden',
     ...sombras.tarjeta,
   },
+  filaPrincipalTarjeta: {
+    flexDirection: 'row',
+  },
   tarjetaCompraPresionada: {
     opacity: 0.9,
+  },
+  barraAccionesTarjeta: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: colores.borde,
+    paddingHorizontal: espaciado.md,
+    paddingVertical: espaciado.sm,
+    gap: espaciado.sm,
+    backgroundColor: colores.superficie,
+  },
+  botonAccionSecundario: {
+    flex: 1,
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: espaciado.xs,
+    borderRadius: bordes.md,
+    backgroundColor: colores.fondo,
+    borderWidth: 1,
+    borderColor: colores.borde,
+  },
+  textoAccionSecundario: {
+    fontSize: tipografia.xs,
+    fontWeight: '700',
+    color: colores.texto,
+  },
+  botonAccionChat: {
+    flex: 1,
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: espaciado.xs,
+    borderRadius: bordes.md,
+    backgroundColor: colores.primarioClaro,
+  },
+  botonAccionChatDestacado: {
+    backgroundColor: colores.primario,
+  },
+  textoAccionChat: {
+    fontSize: tipografia.xs,
+    fontWeight: '700',
+    color: colores.primarioTextoClaro,
+  },
+  textoAccionChatDestacado: {
+    color: colores.textoPrimario,
   },
   miniatura: {
     width: 96,

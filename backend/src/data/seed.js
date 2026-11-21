@@ -248,7 +248,7 @@ export function seedDatabase(repos = defaultRepositories) {
             nombre: "VIP Lounge",
             descripcion: "Acceso exclusivo frente al escenario",
             precio: 80000,
-            cupo: 20
+            cupo: 2
         })
     );
 

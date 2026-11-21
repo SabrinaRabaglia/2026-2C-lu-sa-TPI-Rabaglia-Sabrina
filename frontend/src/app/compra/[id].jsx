@@ -1,15 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BotonPrimario } from '@/components/BotonPrimario';
+import { BurbujaMensaje } from '@/components/BurbujaMensaje';
+import { EntradaChat } from '@/components/EntradaChat';
 import { EstadoCarga } from '@/components/EstadoCarga';
 import { EstadoError } from '@/components/EstadoError';
 import { InsigniaEstado } from '@/components/InsigniaEstado';
@@ -18,7 +22,9 @@ import { useSesion } from '@/context/SesionContext';
 import {
   useCancelarCompra,
   useCompra,
+  useEnviarMensaje,
   useMarcarCompraUtilizada,
+  useMensajesCompra,
   usePagarCompra,
 } from '@/hooks/useCompras';
 import { CONFIG_ESTADO_COMPRA } from '@/lib/estadoCompra';
@@ -32,9 +38,20 @@ import { bordes, colores, espaciado, sombras, tipografia } from '@/tema';
 export default function PantallaDetalleCompra() {
   const { id } = useLocalSearchParams();
   const enrutador = useRouter();
-  const { usuarioId } = useSesion();
+  const { usuario, usuarioId } = useSesion();
+  const [pantallaEnfocada, setPantallaEnfocada] = useState(true);
+  const [errorChat, setErrorChat] = useState('');
+
+  useFocusEffect(
+    React.useCallback(() => {
+      setPantallaEnfocada(true);
+      return () => setPantallaEnfocada(false);
+    }, [])
+  );
 
   const consultaCompra = useCompra(id);
+  const consultaMensajes = useMensajesCompra(id, pantallaEnfocada);
+  const mutacionEnviarMensaje = useEnviarMensaje(id);
   const mutacionPagar = usePagarCompra();
   const mutacionCancelar = useCancelarCompra();
   const mutacionMarcarUtilizada = useMarcarCompraUtilizada();
@@ -57,10 +74,31 @@ export default function PantallaDetalleCompra() {
   }
 
   const compra = consultaCompra.data;
+  const mensajes = consultaMensajes.data || compra.mensajes || [];
+  const organizadorId = compra.evento?.organizador?.id;
   const esComprador = Boolean(usuarioId && compra.comprador?.id === usuarioId);
-  const esOrganizador = Boolean(
-    usuarioId && compra.evento?.organizador?.id === usuarioId
-  );
+  const esOrganizador = Boolean(usuarioId && organizadorId === usuarioId);
+  const esParticipante = esComprador || esOrganizador;
+
+  const manejarEnviarMensajeInline = async (texto) => {
+    if (!usuario) return;
+    setErrorChat('');
+    try {
+      await mutacionEnviarMensaje.mutateAsync({
+        usuario,
+        mensaje: texto,
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'No se pudo enviar el mensaje';
+      setErrorChat(msg);
+      if (Platform.OS !== 'web') {
+        Alert.alert('No se pudo enviar el mensaje', msg);
+      }
+    }
+  };
 
   const manejarPago = async () => {
     try {
@@ -128,141 +166,237 @@ export default function PantallaDetalleCompra() {
     }
   };
 
+  const ultimosMensajes = mensajes.slice(-5);
+  const hayAcciones =
+    (esComprador && compra.estado === 'PENDIENTE') ||
+    (esOrganizador && compra.estado === 'CONFIRMADA') ||
+    (esComprador && compra.puedeSerReseniada) ||
+    Boolean(compra.yaFueReseniada) ||
+    (compra.puedeCancelarse && esParticipante);
+
   return (
-    <ScrollView style={estilos.pantalla} contentContainerStyle={estilos.contenido}>
-      <View style={estilos.tarjeta}>
-        <View style={estilos.filaEstado}>
-          <InsigniaEstado estado={compra.estado} />
-          {compra.estado === 'CONFIRMADA' ? (
-            <PastillaDiasFaltantes
-              fechaEvento={compra.evento?.fecha}
-              diasDesdeBackend={compra.diasFaltantesParaEvento}
-            />
-          ) : null}
-        </View>
+    <KeyboardAvoidingView
+      style={estilos.pantalla}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+    >
+      <ScrollView
+        style={estilos.pantalla}
+        contentContainerStyle={estilos.contenido}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={estilos.tarjeta}>
+          <View style={estilos.filaEstado}>
+            <InsigniaEstado estado={compra.estado} />
+            {compra.estado === 'CONFIRMADA' ? (
+              <PastillaDiasFaltantes
+                fechaEvento={compra.evento?.fecha}
+                diasDesdeBackend={compra.diasFaltantesParaEvento}
+              />
+            ) : null}
+          </View>
 
-        <Pressable
-          onPress={() =>
-            compra.evento?.id && enrutador.push(`/evento/${compra.evento.id}`)
-          }
-          accessibilityRole="button"
-          accessibilityLabel={`Ir al evento ${compra.evento?.nombre}`}
-        >
-          <Text style={estilos.tituloEvento}>{compra.evento?.nombre}</Text>
-        </Pressable>
-        <Text style={estilos.fechaEvento}>
-          {formatearFechaCompleta(compra.evento?.fecha)}
-        </Text>
-
-        <View style={estilos.divisor} />
-
-        <View style={estilos.filaDetalle}>
-          <Text style={estilos.etiquetaDetalle}>Comprador</Text>
-          <Text style={estilos.valorDetalle}>
-            {obtenerNombreCompleto(compra.comprador)}
+          <Pressable
+            onPress={() =>
+              compra.evento?.id && enrutador.push(`/evento/${compra.evento.id}`)
+            }
+            accessibilityRole="button"
+            accessibilityLabel={`Ir al evento ${compra.evento?.nombre}`}
+          >
+            <Text style={estilos.tituloEvento}>{compra.evento?.nombre}</Text>
+          </Pressable>
+          <Text style={estilos.fechaEvento}>
+            {formatearFechaCompleta(compra.evento?.fecha)}
           </Text>
-        </View>
-        <View style={estilos.filaDetalle}>
-          <Text style={estilos.etiquetaDetalle}>Tipo de entrada</Text>
-          <Text style={estilos.valorDetalle}>{compra.tipoEntrada?.nombre}</Text>
-        </View>
-        <View style={estilos.filaDetalle}>
-          <Text style={estilos.etiquetaDetalle}>Cantidad</Text>
-          <Text style={estilos.valorDetalle}>{compra.cantidad}</Text>
-        </View>
-        <View style={[estilos.filaDetalle, estilos.filaTotal]}>
-          <Text style={estilos.etiquetaTotal}>Total</Text>
-          <Text style={estilos.valorTotal}>{formatearMoneda(compra.total)}</Text>
-        </View>
-      </View>
 
-      <View style={estilos.tarjeta}>
-        <Text style={estilos.tituloSeccion}>Acciones disponibles</Text>
+          <View style={estilos.divisor} />
 
-        {esComprador && compra.estado === 'PENDIENTE' ? (
-          <BotonPrimario
-            etiqueta={`Pagar ahora · ${formatearMoneda(compra.total)}`}
-            cargando={mutacionPagar.isPending}
-            alPresionar={() => void manejarPago()}
-          />
-        ) : null}
-
-        {esOrganizador && compra.estado === 'CONFIRMADA' ? (
-          <BotonPrimario
-            etiqueta="Marcar entrada como utilizada (Check-in)"
-            cargando={mutacionMarcarUtilizada.isPending}
-            alPresionar={() => void manejarMarcarComoUtilizada()}
-          />
-        ) : null}
-
-        {esComprador && compra.puedeSerReseniada ? (
-          <BotonPrimario
-            etiqueta="Calificar evento"
-            alPresionar={() => enrutador.push(`/compra/${compra.id}/resenia`)}
-          />
-        ) : null}
-
-        {compra.yaFueReseniada ? (
-          <View style={estilos.bannerReseniada}>
-            <Ionicons
-              name="checkmark-circle"
-              size={18}
-              color={colores.exito}
-            />
-            <Text style={estilos.textoReseniada}>
-              Ya calificaste tu experiencia en este evento. ¡Gracias!
+          <View style={estilos.filaDetalle}>
+            <Text style={estilos.etiquetaDetalle}>Comprador</Text>
+            <Text style={estilos.valorDetalle}>
+              {obtenerNombreCompleto(compra.comprador)}
             </Text>
+          </View>
+          <View style={estilos.filaDetalle}>
+            <Text style={estilos.etiquetaDetalle}>Tipo de entrada</Text>
+            <Text style={estilos.valorDetalle}>{compra.tipoEntrada?.nombre}</Text>
+          </View>
+          <View style={estilos.filaDetalle}>
+            <Text style={estilos.etiquetaDetalle}>Cantidad</Text>
+            <Text style={estilos.valorDetalle}>{compra.cantidad}</Text>
+          </View>
+          <View style={[estilos.filaDetalle, estilos.filaTotal]}>
+            <Text style={estilos.etiquetaTotal}>Total</Text>
+            <Text style={estilos.valorTotal}>{formatearMoneda(compra.total)}</Text>
+          </View>
+        </View>
+
+        {hayAcciones ? (
+          <View style={estilos.tarjeta}>
+            <Text style={estilos.tituloSeccion}>Acciones disponibles</Text>
+
+            {esComprador && compra.estado === 'PENDIENTE' ? (
+              <BotonPrimario
+                etiqueta={`Pagar ahora · ${formatearMoneda(compra.total)}`}
+                cargando={mutacionPagar.isPending}
+                alPresionar={() => void manejarPago()}
+              />
+            ) : null}
+
+            {esOrganizador && compra.estado === 'CONFIRMADA' ? (
+              <BotonPrimario
+                etiqueta="Marcar entrada como utilizada (Check-in)"
+                cargando={mutacionMarcarUtilizada.isPending}
+                alPresionar={() => void manejarMarcarComoUtilizada()}
+              />
+            ) : null}
+
+            {esComprador && compra.puedeSerReseniada ? (
+              <BotonPrimario
+                etiqueta="Calificar evento"
+                alPresionar={() => enrutador.push(`/compra/${compra.id}/resenia`)}
+              />
+            ) : null}
+
+            {compra.yaFueReseniada ? (
+              <View style={estilos.bannerReseniada}>
+                <Ionicons
+                  name="checkmark-circle"
+                  size={18}
+                  color={colores.exito}
+                />
+                <Text style={estilos.textoReseniada}>
+                  Ya calificaste tu experiencia en este evento. ¡Gracias!
+                </Text>
+              </View>
+            ) : null}
+
+            {compra.puedeCancelarse && esParticipante ? (
+              <BotonPrimario
+                etiqueta={
+                  compra.estado === 'CONFIRMADA'
+                    ? 'Cancelar compra y solicitar reembolso'
+                    : 'Cancelar reserva'
+                }
+                variante="peligro"
+                cargando={mutacionCancelar.isPending}
+                alPresionar={manejarConfirmarCancelacion}
+              />
+            ) : null}
           </View>
         ) : null}
 
-        <BotonPrimario
-          etiqueta={`Abrir chat (${compra.mensajes?.length || 0} mensajes)`}
-          variante="secundario"
-          alPresionar={() => enrutador.push(`/compra/${compra.id}/chat`)}
-        />
-
-        {compra.puedeCancelarse && (esComprador || esOrganizador) ? (
-          <BotonPrimario
-            etiqueta={
-              compra.estado === 'CONFIRMADA'
-                ? 'Cancelar compra y solicitar reembolso'
-                : 'Cancelar reserva'
-            }
-            variante="peligro"
-            cargando={mutacionCancelar.isPending}
-            alPresionar={manejarConfirmarCancelacion}
-          />
-        ) : null}
-      </View>
-
-      {compra.cambiosEstado && compra.cambiosEstado.length > 0 ? (
-        <View style={estilos.tarjeta}>
-          <Text style={estilos.tituloSeccion}>Historial de estados</Text>
-          {compra.cambiosEstado.map((cambio, indice) => {
-            const cfg =
-              CONFIG_ESTADO_COMPRA[cambio.estado] ||
-              CONFIG_ESTADO_COMPRA.PENDIENTE;
-            return (
-              <View key={cambio.id || indice} style={estilos.itemLineaTiempo}>
-                <View
-                  style={[
-                    estilos.puntoLineaTiempo,
-                    { backgroundColor: cfg.color },
-                  ]}
+        {/* Chat integrado dentro de la compra (disponible en cualquier estado y momento) */}
+        {esParticipante ? (
+          <View style={estilos.tarjetaChat}>
+            <View style={estilos.cabeceraChat}>
+              <View style={estilos.tituloChatConIcono}>
+                <Ionicons
+                  name="chatbubbles"
+                  size={20}
+                  color={colores.primarioTextoClaro}
                 />
-                <View style={estilos.cuerpoLineaTiempo}>
-                  <Text style={estilos.estadoLineaTiempo}>{cfg.etiqueta}</Text>
-                  <Text style={estilos.metaLineaTiempo}>
-                    {formatearFechaCompleta(cambio.fechaHora)} · por{' '}
-                    {obtenerNombreCompleto(cambio.quien)}
+                <Text style={estilos.tituloSeccion}>
+                  Chat de la compra ({mensajes.length})
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => enrutador.push(`/compra/${compra.id}/chat`)}
+                accessibilityRole="button"
+                accessibilityLabel="Abrir chat en pantalla completa"
+                style={estilos.botonExpandirChat}
+              >
+                <Text style={estilos.textoExpandirChat}>Pantalla completa</Text>
+                <Ionicons
+                  name="expand-outline"
+                  size={15}
+                  color={colores.primarioTextoClaro}
+                />
+              </Pressable>
+            </View>
+
+            <Text style={estilos.subtituloChat}>
+              Podés enviar mensajes en cualquier momento sobre esta compra (sin importar su estado).
+            </Text>
+
+            <View style={estilos.contenedorMensajesInline}>
+              {mensajes.length > 5 ? (
+                <Pressable
+                  onPress={() => enrutador.push(`/compra/${compra.id}/chat`)}
+                  accessibilityRole="button"
+                  style={estilos.enlaceVerAnteriores}
+                >
+                  <Text style={estilos.textoVerAnteriores}>
+                    Ver {mensajes.length - 5} mensajes anteriores
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              {ultimosMensajes.length === 0 ? (
+                <View style={estilos.chatVacioInline}>
+                  <Ionicons
+                    name="chatbubble-ellipses-outline"
+                    size={26}
+                    color={colores.textoSecundario}
+                  />
+                  <Text style={estilos.textoChatVacio}>
+                    Todavía no hay mensajes. Escribí tu consulta acá abajo.
                   </Text>
                 </View>
-              </View>
-            );
-          })}
-        </View>
-      ) : null}
-    </ScrollView>
+              ) : (
+                ultimosMensajes.map((msg, idx) => (
+                  <BurbujaMensaje
+                    key={msg.id || `msg-${idx}`}
+                    mensaje={msg}
+                    esPropio={Boolean(usuarioId && msg.usuario?.id === usuarioId)}
+                    organizadorId={organizadorId}
+                  />
+                ))
+              )}
+            </View>
+
+            {errorChat ? (
+              <Text style={estilos.textoErrorChat}>{errorChat}</Text>
+            ) : null}
+
+            <View style={estilos.envoltorioEntradaChat}>
+              <EntradaChat
+                alEnviar={(texto) => void manejarEnviarMensajeInline(texto)}
+                deshabilitado={mutacionEnviarMensaje.isPending}
+              />
+            </View>
+          </View>
+        ) : null}
+
+        {compra.cambiosEstado && compra.cambiosEstado.length > 0 ? (
+          <View style={estilos.tarjeta}>
+            <Text style={estilos.tituloSeccion}>Historial de estados</Text>
+            {compra.cambiosEstado.map((cambio, indice) => {
+              const cfg =
+                CONFIG_ESTADO_COMPRA[cambio.estado] ||
+                CONFIG_ESTADO_COMPRA.PENDIENTE;
+              return (
+                <View key={cambio.id || indice} style={estilos.itemLineaTiempo}>
+                  <View
+                    style={[
+                      estilos.puntoLineaTiempo,
+                      { backgroundColor: cfg.color },
+                    ]}
+                  />
+                  <View style={estilos.cuerpoLineaTiempo}>
+                    <Text style={estilos.estadoLineaTiempo}>{cfg.etiqueta}</Text>
+                    <Text style={estilos.metaLineaTiempo}>
+                      {formatearFechaCompleta(cambio.fechaHora)} · por{' '}
+                      {obtenerNombreCompleto(cambio.quien)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -274,6 +408,7 @@ const estilos = StyleSheet.create({
   contenido: {
     padding: espaciado.lg,
     gap: espaciado.lg,
+    paddingBottom: espaciado.xxl,
   },
   tarjeta: {
     backgroundColor: colores.superficie,
@@ -281,6 +416,85 @@ const estilos = StyleSheet.create({
     padding: espaciado.lg,
     gap: espaciado.md,
     ...sombras.tarjeta,
+  },
+  tarjetaChat: {
+    backgroundColor: colores.superficie,
+    borderRadius: bordes.lg,
+    paddingTop: espaciado.lg,
+    gap: espaciado.sm,
+    overflow: 'hidden',
+    ...sombras.tarjeta,
+  },
+  cabeceraChat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: espaciado.lg,
+    gap: espaciado.sm,
+  },
+  tituloChatConIcono: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaciado.xs + 2,
+    flex: 1,
+  },
+  botonExpandirChat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: espaciado.sm + 2,
+    paddingVertical: espaciado.xs,
+    borderRadius: bordes.completo,
+    backgroundColor: colores.primarioClaro,
+  },
+  textoExpandirChat: {
+    fontSize: tipografia.xs,
+    fontWeight: '700',
+    color: colores.primarioTextoClaro,
+  },
+  subtituloChat: {
+    fontSize: tipografia.xs,
+    color: colores.textoSecundario,
+    paddingHorizontal: espaciado.lg,
+    lineHeight: 18,
+  },
+  contenedorMensajesInline: {
+    backgroundColor: colores.fondo,
+    marginHorizontal: espaciado.md,
+    borderRadius: bordes.md,
+    paddingVertical: espaciado.sm,
+    minHeight: 96,
+  },
+  enlaceVerAnteriores: {
+    alignSelf: 'center',
+    paddingVertical: espaciado.xs,
+    paddingHorizontal: espaciado.md,
+    marginBottom: espaciado.xs,
+  },
+  textoVerAnteriores: {
+    fontSize: tipografia.xs,
+    fontWeight: '700',
+    color: colores.primarioTextoClaro,
+  },
+  chatVacioInline: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: espaciado.lg,
+    gap: espaciado.xs,
+  },
+  textoChatVacio: {
+    fontSize: tipografia.xs,
+    color: colores.textoSecundario,
+    textAlign: 'center',
+  },
+  textoErrorChat: {
+    fontSize: tipografia.xs,
+    color: colores.peligro,
+    fontWeight: '600',
+    paddingHorizontal: espaciado.lg,
+  },
+  envoltorioEntradaChat: {
+    marginTop: espaciado.xs,
   },
   filaEstado: {
     flexDirection: 'row',

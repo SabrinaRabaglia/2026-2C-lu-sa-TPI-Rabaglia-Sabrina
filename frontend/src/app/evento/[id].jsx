@@ -15,8 +15,10 @@ import { BotonPrimario } from '@/components/BotonPrimario';
 import { EstadoCarga } from '@/components/EstadoCarga';
 import { EstadoError } from '@/components/EstadoError';
 import { EstrellasPuntaje } from '@/components/EstrellasPuntaje';
+import { InsigniaEstado } from '@/components/InsigniaEstado';
 import { ItemResenia } from '@/components/ItemResenia';
 import { useSesion } from '@/context/SesionContext';
+import { useCompras } from '@/hooks/useCompras';
 import { useEvento } from '@/hooks/useEventos';
 import { useAlternarFavorito, useFavoritos } from '@/hooks/useFavoritos';
 import {
@@ -41,12 +43,31 @@ export default function PantallaDetalleEvento() {
 
   const consultaEvento = useEvento(id);
   const consultaFavoritos = useFavoritos(usuarioId);
+  const consultaMisCompras = useCompras({ compradorId: usuarioId });
   const mutacionAlternarFavorito = useAlternarFavorito(usuarioId);
 
   const esFavorito = useMemo(() => {
     const lista = consultaFavoritos.data || [];
     return lista.some((fav) => fav.id === id);
   }, [consultaFavoritos.data, id]);
+
+  const compraDelEvento = useMemo(() => {
+    const lista = Array.isArray(consultaMisCompras.data)
+      ? consultaMisCompras.data
+      : consultaMisCompras.data?.items || [];
+    const deEsteEvento = lista.filter((c) => c.evento?.id === id);
+    if (deEsteEvento.length === 0) return null;
+    const prioridad = {
+      CONFIRMADA: 1,
+      PENDIENTE: 2,
+      UTILIZADA: 3,
+      REEMBOLSADA: 4,
+      CANCELADA: 5,
+    };
+    return [...deEsteEvento].sort(
+      (a, b) => (prioridad[a.estado] || 99) - (prioridad[b.estado] || 99)
+    )[0];
+  }, [consultaMisCompras.data, id]);
 
   if (consultaEvento.isLoading) {
     return <EstadoCarga mensaje="Cargando detalle del evento..." />;
@@ -191,6 +212,54 @@ export default function PantallaDetalleEvento() {
               {formatearFechaCompleta(evento.fecha)}
             </Text>
           </View>
+
+          {!esOrganizadorDuenio && compraDelEvento ? (
+            <View style={estilos.tarjetaMiCompra}>
+              <View style={estilos.encabezadoMiCompra}>
+                <Text style={estilos.tituloMiCompra}>
+                  Tenés una compra en este evento
+                </Text>
+                <InsigniaEstado estado={compraDelEvento.estado} />
+              </View>
+              <Text style={estilos.detalleMiCompra}>
+                {compraDelEvento.tipoEntrada?.nombre} × {compraDelEvento.cantidad}
+              </Text>
+              <View style={estilos.accionesMiCompra}>
+                <Pressable
+                  onPress={() => enrutador.push(`/compra/${compraDelEvento.id}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Ver mi compra de este evento"
+                  style={estilos.botonSecundarioMiCompra}
+                >
+                  <Ionicons
+                    name="receipt-outline"
+                    size={16}
+                    color={colores.texto}
+                  />
+                  <Text style={estilos.textoSecundarioMiCompra}>
+                    Ver mi compra
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() =>
+                    enrutador.push(`/compra/${compraDelEvento.id}/chat`)
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel="Abrir chat con el organizador"
+                  style={estilos.botonChatMiCompra}
+                >
+                  <Ionicons
+                    name="chatbubbles-outline"
+                    size={16}
+                    color={colores.primarioTextoClaro}
+                  />
+                  <Text style={estilos.textoChatMiCompra}>
+                    Chat ({compraDelEvento.mensajes?.length || 0})
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
 
           {evento.descripcion ? (
             <View style={estilos.tarjetaSeccion}>
@@ -381,6 +450,69 @@ const estilos = StyleSheet.create({
     fontWeight: '600',
     color: colores.texto,
     flex: 1,
+  },
+  tarjetaMiCompra: {
+    backgroundColor: colores.superficie,
+    borderRadius: bordes.lg,
+    padding: espaciado.md,
+    gap: espaciado.sm,
+    borderWidth: 1,
+    borderColor: colores.primarioClaro,
+    ...sombras.tarjeta,
+  },
+  encabezadoMiCompra: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: espaciado.sm,
+    flexWrap: 'wrap',
+  },
+  tituloMiCompra: {
+    fontSize: tipografia.sm,
+    fontWeight: '700',
+    color: colores.texto,
+  },
+  detalleMiCompra: {
+    fontSize: tipografia.xs,
+    color: colores.textoSecundario,
+    fontWeight: '600',
+  },
+  accionesMiCompra: {
+    flexDirection: 'row',
+    gap: espaciado.sm,
+    marginTop: 2,
+  },
+  botonSecundarioMiCompra: {
+    flex: 1,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: espaciado.xs,
+    borderRadius: bordes.md,
+    backgroundColor: colores.fondo,
+    borderWidth: 1,
+    borderColor: colores.borde,
+  },
+  textoSecundarioMiCompra: {
+    fontSize: tipografia.xs,
+    fontWeight: '700',
+    color: colores.texto,
+  },
+  botonChatMiCompra: {
+    flex: 1,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: espaciado.xs,
+    borderRadius: bordes.md,
+    backgroundColor: colores.primarioClaro,
+  },
+  textoChatMiCompra: {
+    fontSize: tipografia.xs,
+    fontWeight: '700',
+    color: colores.primarioTextoClaro,
   },
   tarjetaSeccion: {
     backgroundColor: colores.superficie,

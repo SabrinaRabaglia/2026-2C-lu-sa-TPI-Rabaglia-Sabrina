@@ -15,6 +15,7 @@ import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { BotonPrimario } from '@/components/BotonPrimario';
+import { SelectorFechaCalendario } from '@/components/SelectorFechaCalendario';
 import { useSesion } from '@/context/SesionContext';
 import { useCategorias } from '@/hooks/useCategorias';
 import { useCrearEvento } from '@/hooks/useEventos';
@@ -41,17 +42,8 @@ const PORTADAS_SUGERIDAS = [
 
 function obtenerFechaFuturaPorDefecto(diasAdelante = 14) {
   const fecha = new Date(Date.now() + diasAdelante * 24 * 60 * 60 * 1000);
-  fecha.setUTCHours(21, 0, 0, 0);
-  return fecha.toISOString().slice(0, 16).replace('T', ' ');
-}
-
-function parsearFechaFuturaFlexible(valor) {
-  const normalizado = valor.trim().replace(' ', 'T');
-  const conZona =
-    normalizado.endsWith('Z') || normalizado.includes('+')
-      ? normalizado
-      : `${normalizado}:00.000Z`;
-  return new Date(conZona);
+  fecha.setHours(21, 0, 0, 0);
+  return fecha.toISOString();
 }
 
 const esquemaCrearEvento = z.object({
@@ -66,19 +58,18 @@ const esquemaCrearEvento = z.object({
   categoriaId: z
     .string({ error: 'Seleccioná una categoría' })
     .min(1, 'Seleccioná una categoría'),
-  fechaTexto: z
-    .string({ error: 'Ingresá la fecha y hora del evento' })
-    .trim()
+  fechaIso: z
+    .string({ error: 'Seleccioná la fecha y hora del evento en el calendario' })
+    .min(1, 'Seleccioná la fecha y hora del evento en el calendario')
     .refine(
       (val) => {
-        const parseada = parsearFechaFuturaFlexible(val);
+        const parseada = new Date(val);
         return (
           !Number.isNaN(parseada.getTime()) && parseada.getTime() > Date.now()
         );
       },
       {
-        message:
-          'Ingresá una fecha futura válida con formato AAAA-MM-DD HH:mm (ej. 2027-06-15 21:00)',
+        message: 'La fecha del evento debe ser posterior al momento actual',
       }
     ),
   tiposEntrada: z
@@ -134,7 +125,7 @@ export default function PantallaCrearEvento() {
       nombre: '',
       descripcion: '',
       categoriaId: '',
-      fechaTexto: obtenerFechaFuturaPorDefecto(14),
+      fechaIso: obtenerFechaFuturaPorDefecto(14),
       tiposEntrada: [
         {
           nombre: 'General',
@@ -176,7 +167,7 @@ export default function PantallaCrearEvento() {
   const alEnviarFormulario = async (valores) => {
     if (!usuarioId) return;
     try {
-      const fechaParseada = parsearFechaFuturaFlexible(valores.fechaTexto);
+      const fechaParseada = new Date(valores.fechaIso);
       const creado = await mutacionCrearEvento.mutateAsync({
         nombre: valores.nombre.trim(),
         descripcion: valores.descripcion.trim(),
@@ -266,43 +257,20 @@ export default function PantallaCrearEvento() {
         </View>
 
         <View style={estilos.campo}>
-          <Text style={estilos.etiqueta}>
-            Fecha y hora (AAAA-MM-DD HH:mm) *
-          </Text>
+          <Text style={estilos.etiqueta}>Fecha y hora *</Text>
           <Controller
             control={control}
-            name="fechaTexto"
-            render={({ field: { value, onChange, onBlur } }) => (
-              <TextInput
-                value={value}
-                onChangeText={onChange}
-                onBlur={onBlur}
-                placeholder="2027-06-20 21:00"
-                placeholderTextColor={colores.textoSecundario}
-                accessibilityLabel="Fecha y hora del evento"
-                style={estilos.entrada}
+            name="fechaIso"
+            render={({ field: { value, onChange } }) => (
+              <SelectorFechaCalendario
+                valor={value}
+                alCambiar={(nuevaIso) => onChange(nuevaIso)}
+                error={errors.fechaIso?.message}
               />
             )}
           />
-          <View style={estilos.filaFechasRapidas}>
-            {[7, 14, 30].map((dias) => (
-              <Pressable
-                key={dias}
-                onPress={() =>
-                  setValue('fechaTexto', obtenerFechaFuturaPorDefecto(dias), {
-                    shouldValidate: true,
-                  })
-                }
-                accessibilityRole="button"
-                accessibilityLabel={`Fijar fecha en ${dias} días`}
-                style={estilos.chipFechaRapida}
-              >
-                <Text style={estilos.textoFechaRapida}>+{dias} días</Text>
-              </Pressable>
-            ))}
-          </View>
-          {errors.fechaTexto ? (
-            <Text style={estilos.textoError}>{errors.fechaTexto.message}</Text>
+          {errors.fechaIso ? (
+            <Text style={estilos.textoError}>{errors.fechaIso.message}</Text>
           ) : null}
         </View>
 
@@ -644,22 +612,6 @@ const estilos = StyleSheet.create({
   textoChipCatActiva: {
     color: colores.textoPrimario,
   },
-  filaFechasRapidas: {
-    flexDirection: 'row',
-    gap: espaciado.sm,
-    marginTop: 4,
-  },
-  chipFechaRapida: {
-    paddingHorizontal: espaciado.md,
-    paddingVertical: espaciado.xs,
-    borderRadius: bordes.completo,
-    backgroundColor: colores.primarioClaro,
-  },
-  textoFechaRapida: {
-    fontSize: tipografia.xs,
-    fontWeight: '700',
-    color: colores.primario,
-  },
   filaSugeridas: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -677,7 +629,7 @@ const estilos = StyleSheet.create({
   textoChipSugerida: {
     fontSize: tipografia.xs,
     fontWeight: '600',
-    color: colores.primario,
+    color: colores.primarioTextoClaro,
   },
   filaUrl: {
     flexDirection: 'row',

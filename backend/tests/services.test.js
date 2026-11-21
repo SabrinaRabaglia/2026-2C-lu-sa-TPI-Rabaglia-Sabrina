@@ -298,10 +298,15 @@ describe("Capa de Servicios (Orquestación de Casos de Uso) - AI Ticket It", () 
         );
 
         // 8. Métricas financieras y de ocupación para el organizador (Lucía 2x25000 + Valentina 2x45000 = 140000)
+        // Capacidad total de BA Rock Festival: 150 (Campo) + 60 (Platea) + 2 (VIP) = 212
         const dashboard = compraService.obtenerComprasPorEvento(evFestivalRock.id, orgRock.id);
         assert.equal(dashboard.metricas.recaudacionTotal, 140000);
         assert.equal(dashboard.metricas.entradasVendidas, 4);
-        assert.equal(dashboard.metricas.capacidadTotal, 230);
+        assert.equal(dashboard.metricas.capacidadTotal, 212);
+        assert.equal(
+            dashboard.metricas.capacidadTotal,
+            dashboard.metricas.cupoTotalDisponible + dashboard.metricas.entradasReservadas
+        );
         assert.ok(dashboard.metricas.porcentajeOcupacion > 0);
         assert.equal(dashboard.metricas.agotado, false);
     });

@@ -1,89 +1,96 @@
-# 🎟️ AI Ticket It — Plataforma de Venta de Entradas para Eventos
+# 🎟️ AI Ticket It — Plataforma Full-Stack de Gestión de Eventos y Venta de Entradas
 
-**Trabajo Práctico Individual Integrador — Desarrollo con Inteligencia Artificial (2C 2026)**  
-**Universidad Tecnológica Nacional — Facultad Regional Buenos Aires (UTN.BA)**  
-**Cátedra:** Desarrollo de Software  
-**Alumna:** Sabrina Rabaglia  
+![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square&logo=node.js&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5.3-000000?style=flat-square&logo=express&logoColor=white)
+![React Native](https://img.shields.io/badge/React_Native-0.88-61DAFB?style=flat-square&logo=react&logoColor=black)
+![Expo](https://img.shields.io/badge/Expo-SDK_58-000020?style=flat-square&logo=expo&logoColor=white)
+![TanStack Query](https://img.shields.io/badge/TanStack_Query-5-FF4154?style=flat-square&logo=reactquery&logoColor=white)
+![Zod](https://img.shields.io/badge/Zod-4-3E67B1?style=flat-square&logo=zod&logoColor=white)
+![Swagger](https://img.shields.io/badge/OpenAPI-3.0-85EA2D?style=flat-square&logo=swagger&logoColor=black)
+![Tests](https://img.shields.io/badge/Tests-53_passing-2EA44F?style=flat-square)
+![Lighthouse](https://img.shields.io/badge/Lighthouse_A11y_%26_BP-100%2F100-0CCE6B?style=flat-square&logo=lighthouse&logoColor=white)
+
+**AI Ticket It** es una aplicación full-stack multiplataforma (**Mobile & Web**) diseñada para conectar a **organizadores de espectáculos** con **compradores de entradas** a través de un flujo completo: publicación de eventos con múltiples categorías de tickets, control de cupo en tiempo real, seguimiento del ciclo de vida de compras, mensajería integrada con notificaciones, cancelaciones con reintegro automático de stock y sistema de reseñas y reputación.
+
+> Desarrollado originalmente como **Trabajo Práctico Integrador de Desarrollo de Software (UTN.BA)**, priorizando arquitectura limpia por capas, modelado de dominio rico, validaciones estrictas extremo a extremo, accesibilidad y cobertura de pruebas automatizadas.
 
 ---
 
-## 📋 Descripción General
+## ✨ Aspectos Técnicos Destacados
 
-**AI Ticket It** es una plataforma diseñada para conectar de manera simple, transparente y segura a **organizadores de espectáculos** con **asistentes/compradores de entradas**.
-
-- **Para Organizadores:** permite publicar eventos con descripciones detalladas, fecha, material multimedia y múltiples tipos de entrada (por ejemplo: *Campo General*, *Platea*, *VIP*) configurando el precio y cupo de cada uno; supervisar las ventas agrupadas por estado y controlar la disponibilidad remanente en tiempo real; y responder consultas de los compradores.
-- **Para Compradores:** permite explorar el catálogo de eventos, buscar por texto o categoría, filtrar por rango de precios, ordenar por **precio, fecha o reputación del organizador**, guardar eventos favoritos, adquirir entradas validando cupo disponible, hacer el seguimiento del estado de cada compra (incluyendo los días faltantes para el evento cuando está confirmada), conversar con el organizador mediante un chat integrado en la compra, solicitar la cancelación/reembolso antes del evento y calificar la experiencia una vez utilizada la entrada.
+- **Arquitectura en Capas + Modelo de Dominio Rico (Backend):** separación estricta entre rutas, middlewares de validación, controladores delgados, servicios de aplicación, entidades con lógica de negocio encapsulada y repositorios desacoplados.
+- **Validación Doble con Zod + Manejo Semántico de Errores:** validación en cliente (`react-hook-form` + `zod`) y en servidor (`validateBody`), con un `errorHandler` centralizado que traduce excepciones tipadas de dominio y servicio a códigos HTTP precisos (`400`, `401`, `403`, `404`, `409`, `422`).
+- **Experiencia Multi-Rol con Sesión Persistente:** una única entidad `Usuario` puede operar como **Comprador** u **Organizador**, con hidratación en `AsyncStorage`, invalidación segura ante reinicios del servidor y protección de rutas en Expo Router.
+- **Estado de Servidor Reactivo:** uso de `@tanstack/react-query` con **actualizaciones optimistas y rollback** en el chat, **polling controlado por foco cada 5 segundos** (`useFocusEffect`) y sincronización cruzada de caché entre eventos, cupos, compras y bandeja de mensajes.
+- **Calendario Interactivo Multiplataforma:** componente propio `SelectorFechaCalendario` (`date-fns` en español) que funciona de manera consistente en Web, Android e iOS, bloqueando fechas pasadas y evitando errores de tipeo manual.
+- **Calidad Verificada:** **53 pruebas automatizadas** (30 en backend + 23 en frontend), documentación **OpenAPI 3.0 / Swagger UI** y auditoría **Lighthouse** en Web con **100/100 en Accesibilidad**, **100/100 en Buenas Prácticas** y **92/100 en SEO**.
 
 ---
 
-## 🏗️ Arquitectura y Stack Tecnológico
+## 🚀 Funcionalidades Principales
 
-El proyecto está organizado en dos módulos principales dentro del repositorio:
+### 👤 Experiencia Comprador
 
-```text
-2026-2C-lu-sa-TPI-Rabaglia-Sabrina/
-├── docs/
-│   └── enunciado_TPI.pdf          # Enunciado oficial y casos de uso
-├── backend/                       # API RESTful (Node.js + Express 5)
-│   ├── src/
-│   │   ├── config/
-│   │   │   └── swagger.js         # Especificación OpenAPI 3.0 / Swagger UI
-│   │   ├── controllers/           # Controladores HTTP (Express)
-│   │   ├── data/
-│   │   │   └── seed.js            # Datos iniciales en memoria con UUIDs fijos
-│   │   ├── middlewares/
-│   │   │   ├── errorHandler.js    # Mapeo centralizado de excepciones a códigos HTTP
-│   │   │   └── validateRequest.js # Validación de payloads entrantes con Zod
-│   │   ├── models/                # Capa de Dominio Rica (Entidades, Enum y Errores)
-│   │   ├── repositories/          # Capa de Persistencia en Memoria (Map + UUID)
-│   │   ├── routes/                # Definición de rutas RESTful
-│   │   ├── services/              # Orquestación de Casos de Uso y lógica de aplicación
-│   │   └── validators/            # Esquemas de validación de entrada (Zod)
-│   │   └── app.js                 # Configuración de Express y middlewares globales
-│   ├── tests/                     # Suites de pruebas (Dominio, Repositorios, Servicios y API)
-│   └── server.js                  # Punto de entrada del servidor HTTP
-└── frontend/                      # Aplicación Mobile (React Native + Expo en JavaScript .js/.jsx)
-    ├── .env                       # URL de conexión LAN al backend (EXPO_PUBLIC_API_URL)
-    ├── jsconfig.json              # Configuración de alias @/* -> ./src/*
-    └── src/
-        ├── api/                   # Cliente HTTP fetch y módulos REST (usuarios, categorias, eventos, compras, resenias)
-        ├── app/                   # Rutas Expo Router: login, (comprador), (organizador), evento/*, compra/*
-        ├── components/            # Componentes UI reutilizables en español (TarjetaEvento, InsigniaEstado, BarraCupo...)
-        ├── context/               # SesionContext (usuario activo + modo COMPRADOR/ORGANIZADOR)
-        ├── hooks/                 # Hooks de @tanstack/react-query (useEventos, useCompras, useFavoritos...)
-        ├── lib/                   # formato.js (moneda ARS y fechas es-AR) y estadoCompra.js
-        └── tema.js                # Sistema de diseño centralizado (colores, espaciado, tipografia)
+- **Exploración y descubrimiento:** búsqueda textual con debounce (`300 ms`), filtro multicategoría, filtro de eventos futuros, ordenamiento por **precio, fecha o reputación del organizador** y paginación en servidor.
+- **Favoritos:** guardado y remoción instantánea de eventos de interés por usuario.
+- **Compra con control estricto de cupo:** selección de tipo de entrada (bloqueando opciones agotadas) y cantidad acotada al stock real; reserva inicial en estado `PENDIENTE` y pago simulado hacia `CONFIRMADA`.
+- **Seguimiento de compras:** vista **Mis compras** filtrable por los 5 estados (`PENDIENTE`, `CONFIRMADA`, `UTILIZADA`, `CANCELADA`, `REEMBOLSADA`), historial de auditoría de transiciones y contador de días faltantes (_"Es hoy"_, _"Mañana"_, _"Faltan N días"_) para compras confirmadas.
+- **Cancelación y reembolso:** diferenciación automática (`PENDIENTE → CANCELADA`, `CONFIRMADA → REEMBOLSADA`) con reintegro inmediato de cupo, siempre que la entrada no haya sido utilizada y el evento no haya ocurrido.
+- **Chat integrado en la compra:** mensajería directa con el organizador accesible en cualquier estado desde el detalle de compra, desde **Mis compras** o desde el evento.
+- **Reseñas verificadas:** calificación de 1 a 5 estrellas y comentario habilitados únicamente tras asistir al evento (`UTILIZADA`), sin duplicados por compra, impactando en tiempo real en la reputación del organizador.
+
+### 📣 Experiencia Organizador
+
+- **Publicación de eventos:** formulario dinámico (`useFieldArray`) para definir múltiples tipos de entrada con precio y cupo propios, galería de portadas y selección de fecha/hora mediante **calendario modal**.
+- **Panel de ventas y ocupación:** métricas financieras (`recaudación total`, `entradas vendidas`, `capacidad total`, `porcentaje de ocupación`), barras de disponibilidad por tipo de entrada, compras agrupadas por estado y **check-in** (`CONFIRMADA → UTILIZADA`).
+- **Bandeja de mensajes con notificaciones:** pestaña dedicada con **badge reactivo** de consultas sin responder, filtros (_Todas_ / _Sin responder_) y priorización automática de mensajes pendientes.
+
+---
+
+## 🏗️ Arquitectura del Sistema
+
+```mermaid
+flowchart LR
+    subgraph Frontend ["Frontend · React Native + Expo (JS/JSX)"]
+        UI["Pantallas y Componentes (Expo Router)"]
+        CTX["SesionContext (AsyncStorage)"]
+        RQ["Hooks TanStack Query (Caché, Optimistic UI, Polling)"]
+        API["Cliente HTTP (peticionApi + ErrorApi)"]
+        UI --> CTX
+        UI --> RQ
+        RQ --> API
+    end
+
+    subgraph Backend ["Backend · Node.js + Express 5 (ESM)"]
+        RT["Routes + Zod Middleware (validateBody)"]
+        CT["Controllers"]
+        SV["Services (Orquestación de Casos de Uso)"]
+        DM["Rich Domain Model (Evento, Compra, TipoEntrada, Resenia)"]
+        RP["In-Memory Repositories (UUID + Seed)"]
+        EH["Centralized errorHandler (400 / 401 / 403 / 404 / 409 / 422)"]
+
+        RT --> CT --> SV
+        SV --> DM
+        SV --> RP
+        RT -. errores .-> EH
+        SV -. excepciones .-> EH
+        DM -. reglas .-> EH
+    end
+
+    API -- "REST JSON (/api/*)" --> RT
 ```
 
-### Tecnologías del Frontend
-- **Framework:** Expo (SDK 58) + React Native (`0.88`) en **JavaScript (`.js` / `.jsx`)**
-- **Navegación:** Expo Router (tabs por modo + stacks compartidos)
-- **Estado de Servidor:** `@tanstack/react-query` (caché, mutaciones optimistas, polling de chat cada 5s)
-- **Formularios y Validación:** `react-hook-form` + `zod` + `@hookform/resolvers`
-- **Fechas y Moneda:** `date-fns` (`es` locale) + `Intl.NumberFormat('es-AR')`
-- **Íconos, Imágenes y Sesión:** `@expo/vector-icons` (`Ionicons`), `expo-image`, `@react-native-async-storage/async-storage`
+### 🧠 Modelo de Dominio y Decisiones de Diseño
 
-### Tecnologías del Backend
-- **Runtime:** Node.js (ES Modules)
-- **Framework Web:** Express `^5.3.0`
-- **Validación de Esquemas:** Zod `^4.6.7`
-- **Documentación Interactiva:** `swagger-ui-express` (OpenAPI 3.0)
-- **Seguridad y Logging:** `helmet`, `cors`, `morgan`, `dotenv`
-- **Testing:** Test Runner nativo de Node.js (`node:test` + `node:assert/strict`)
+Se implementó un **Modelo de Dominio Rico** en `backend/src/models/` donde cada entidad resguarda sus propias invariantes y reglas de negocio:
 
----
-
-## 🧠 Modelo de Dominio y Decisiones de Diseño
-
-Se implementó un **Modelo de Dominio Rico (Rich Domain Model)** en `backend/src/models/` respetando fielmente el **Diagrama Tentativo** de la cátedra:
-
-1. **Roles contextuales en `Usuario`:** siguiendo el modelo conceptual del enunciado, existe una única entidad `Usuario` que actúa como **Organizador** cuando publica un `Evento` (`evento.organizador`) y como **Comprador** cuando realiza una `Compra` (`compra.comprador`) o emite una `Resenia`. Esto permite que cualquier usuario pueda tanto asistir a eventos como organizar los propios, validando los permisos de cada operación en función de su vínculo con el recurso concreto.
-2. **Desacoplamiento de `CambioEstadoCompra`:** el historial de auditoría de transiciones de estado referencia a la `Compra`, al `EstadoCompra` y al `Usuario` responsable (`quien`) sin contaminar la colección interna de `Compra`.
-3. **Reglas de negocio encapsuladas en las entidades:**
-   - `TipoEntrada`: verifica disponibilidad (`hayCupoPara(cantidad)`), descuenta cupo al comprar (`descontarCupo`) y lo reintegra en caso de cancelación (`reintegrarCupo`).
-   - `Evento`: evalúa si ofrece entradas dentro de un rango de precios (`tuPrecioEstaEntre(min, max)`), calcula su `precioMinimo()` para ordenamientos y determina si ya ocurrió o cuántos días restan para su realización (`diasParaElEvento()`).
-   - `Compra`: calcula automáticamente su `total`, retorna los días faltantes únicamente cuando se encuentra en estado `CONFIRMADA` (`diasFaltantesParaEvento()`), valida que solo pueda cancelarse si **no está en estado `UTILIZADA` y el evento aún no ocurrió** (`puedeCancelarse()` / `cancelar()`), valida que solo pueda reseñarse cuando está `UTILIZADA` (`puedeSerReseniada()`) y restringe el chat interno exclusivamente al comprador y al organizador del evento (`agregarMensaje()`).
-   - `Resenia`: valida que la puntuación numérica se encuentre entre `1` y `5` y permite consultar la reputación acumulada de cada organizador.
+1. **Roles contextuales en `Usuario`:** en lugar de duplicar tablas o jerarquías rígidas, cualquier usuario puede asistir a eventos o publicar los propios; la autorización se evalúa según su vínculo con cada recurso (`compra.esComprador`, `compra.esOrganizadorDelEvento`, `compra.esParticipanteDelChat`).
+2. **Auditoría desacoplada (`CambioEstadoCompra`):** cada transición de estado registra `compra`, `estado`, `quien` y `fechaHora` en una entidad independiente sin sobrecargar la colección interna de `Compra`.
+3. **Reglas de negocio protegidas en servidor:**
+   - Recálculo de totales en el servidor (`tipoEntrada.precio * cantidad`) sin confiar en valores del cliente.
+   - Bloqueo de compras sobre eventos finalizados (`EventoFinalizadoError` → `409`), auto-compras del organizador (`AutoCompraNoPermitidaError` → `409`), excesos de cupo (`CupoInsuficienteError` → `409`) y reseñas duplicadas o sobre entradas no utilizadas (`409`).
+   - Restricción estricta de privacidad del chat a comprador y organizador (`UsuarioNoParticipanteDelChatError` → `403`).
+4. **Resolución automática de host API en Frontend:** `frontend/src/api/config.js` detecta automáticamente `localhost` en Web, la IP LAN provista por Metro en **Expo Go** (dispositivo físico), variables de entorno `EXPO_PUBLIC_API_URL` o `10.0.2.2` en emulador Android.
 
 ```mermaid
 classDiagram
@@ -107,19 +114,21 @@ classDiagram
         +nombre: String
         +descripcion: String
         +precio: Number
-        +cupo: Number
-        +hayCupoPara(cantidad: Int) Boolean
-        +descontarCupo(cantidad: Int) void
-        +reintegrarCupo(cantidad: Int) void
+        +cupo: Int
+        +hayCupoPara(cantidad) Boolean
+        +descontarCupo(cantidad) void
+        +reintegrarCupo(cantidad) void
     }
 
     class Usuario {
         +id: UUID
         +nombre: String
         +apellido: String
+        +email: String
+        +rol: String
         +favoritos: Evento[]
-        +agregarFavorito(evento: Evento) void
-        +quitarFavorito(evento: Evento) void
+        +agregarFavorito(evento) void
+        +quitarFavorito(evento) void
     }
 
     class Evento {
@@ -131,9 +140,10 @@ classDiagram
         +tiposEntrada: TipoEntrada[]
         +multimedia: String[]
         +organizador: Usuario
-        +tuPrecioEstaEntre(min: Int, max: Int) Boolean
+        +tuPrecioEstaEntre(min, max) Boolean
         +precioMinimo() Number
-        +diasParaElEvento() Number
+        +cupoTotalDisponible() Int
+        +diasParaElEvento() Int
     }
 
     class Mensaje {
@@ -149,12 +159,14 @@ classDiagram
         +evento: Evento
         +tipoEntrada: TipoEntrada
         +cantidad: Int
-        +total: Double
+        +total: Number
         +estado: EstadoCompra
         +mensajes: Mensaje[]
-        +actualizarEstado(estado: EstadoCompra) void
+        +actualizarEstado(estado) void
+        +puedeCancelarse() Boolean
         +cancelar() void
-        +agregarMensaje(usuario: Usuario, mensaje: String) Mensaje
+        +diasFaltantesParaEvento() Int
+        +agregarMensaje(usuario, mensaje) Mensaje
     }
 
     class CambioEstadoCompra {
@@ -167,10 +179,11 @@ classDiagram
 
     class Resenia {
         +id: UUID
+        +compraId: UUID
         +comprador: Usuario
         +evento: Evento
         +detalle: String
-        +puntuacion: Double
+        +puntuacion: Number
     }
 
     CambioEstadoCompra --> Compra
@@ -192,145 +205,152 @@ classDiagram
 
 ---
 
-## 🚀 Instalación y Ejecución del Backend
+## 🛠️ Stack Tecnológico
 
-### 1. Requisitos previos
-- **Node.js** `v20+` (o `v22+`) instalado.
-
-### 2. Instalar dependencias
-```bash
-cd backend
-npm install
-```
-
-### 3. Variables de entorno
-El proyecto incluye un archivo `.env` por defecto (puerto `3000`). Si deseás personalizarlo:
-```env
-PORT=3000
-```
-
-### 4. Iniciar el servidor
-```bash
-# Modo desarrollo (con recarga automática vía nodemon)
-npm run dev
-
-# Modo estándar
-npm start
-```
-Una vez iniciado, el servidor escuchará en:
-- **API Base URL:** `http://localhost:3000/api`
-- **Documentación Interactiva (Swagger UI):** `http://localhost:3000/api-docs`
-- **Especificación OpenAPI JSON:** `http://localhost:3000/api-docs.json`
+| Capa             | Tecnologías                                                                                                                                                                                           |
+| :--------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Backend**      | Node.js (ESM), Express 5, Zod 4, Helmet, CORS, Morgan, Swagger UI (`swagger-ui-express`), `dotenv`                                                                                                    |
+| **Frontend**     | React Native `0.88`, Expo SDK `58`, Expo Router, JavaScript (`.js`/`.jsx`), `@tanstack/react-query` v5, `react-hook-form`, Zod, `date-fns` (`es`), `expo-image`, `AsyncStorage`, `@expo/vector-icons` |
+| **Testing & QA** | Node Test Runner nativo (`node:test` + `node:assert/strict`), Jest 30, `jest-expo`, `@testing-library/react-native` v14, Lighthouse                                                                   |
 
 ---
 
-## 📱 Instalación y Ejecución del Frontend (React Native + Expo)
+## 📁 Estructura del Proyecto
 
-### 1. Instalar dependencias
+```text
+.
+├── backend/
+│   ├── src/
+│   │   ├── config/swagger.js          # Especificación OpenAPI 3.0 interactiva
+│   │   ├── controllers/               # Controladores HTTP (Categorías, Usuarios, Eventos, Compras, Reseñas)
+│   │   ├── data/seed.js               # Datos iniciales determinísticos con UUIDs fijos
+│   │   ├── middlewares/
+│   │   │   ├── errorHandler.js        # Mapeo centralizado de excepciones a HTTP status codes
+│   │   │   └── validateRequest.js     # Middleware genérico de validación con Zod
+│   │   ├── models/                    # Entidades de dominio, EstadoCompra y errores tipados
+│   │   ├── repositories/              # Persistencia en memoria con generación de UUID
+│   │   ├── routes/                    # Enrutadores RESTful por recurso
+│   │   ├── services/                  # Orquestación de casos de uso y reglas de negocio
+│   │   ├── validators/schemas.js      # Esquemas Zod para payloads de entrada
+│   │   └── app.js                     # Configuración Express, middlewares y montaje de rutas
+│   ├── tests/                         # 4 suites (30 tests): domain, repositories, services, api
+│   └── server.js                      # Punto de entrada HTTP
+│
+└── frontend/
+    ├── public/robots.txt              # Configuración SEO Web
+    ├── src/
+    │   ├── api/                       # Cliente HTTP base (peticionApi) y módulos por recurso
+    │   ├── app/
+    │   │   ├── (comprador)/           # Tabs Comprador: Explorar, Favoritos, Mis compras, Perfil
+    │   │   ├── (organizador)/         # Tabs Organizador: Mis eventos, Mensajes (badge), Crear, Perfil
+    │   │   ├── evento/[id]/           # Detalle, Compra de entradas y Dashboard de ventas
+    │   │   ├── compra/[id]/           # Detalle + chat integrado, Chat full-screen y Calificar evento
+    │   │   ├── login.jsx & registro.jsx
+    │   │   └── _layout.jsx & +html.jsx
+    │   ├── components/                # 19 componentes UI reutilizables (SelectorFechaCalendario, TarjetaEvento, BarraCupo...)
+    │   ├── context/SesionContext.jsx  # Gestión de sesión, rol activo y persistencia local
+    │   ├── hooks/                     # Hooks de TanStack Query (caché, optimistic updates, polling)
+    │   ├── lib/                       # Formateo ARS / es-AR y configuración visual de estados
+    │   └── tema.js                    # Tokens de diseño (colores WCAG AA, espaciado, tipografía)
+    └── __tests__/                     # 5 suites (23 tests) con Jest + React Native Testing Library
+```
+
+---
+
+## 📡 API RESTful & Documentación OpenAPI
+
+Con el backend activo, la documentación interactiva completa está disponible en **`http://localhost:3000/api-docs`** (y el esquema JSON en `/api-docs.json`).
+
+| Recurso             |               Método                | Endpoint                                  | Descripción                                                                                                                                                                              |
+| :------------------ | :---------------------------------: | :---------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sistema**         |                `GET`                | `/api/health`                             | Healthcheck del servidor.                                                                                                                                                                |
+| **Sistema**         |               `POST`                | `/api/seed`                               | Restaura los datos iniciales en memoria.                                                                                                                                                 |
+| **Auth / Usuarios** |               `POST`                | `/api/usuarios/registro`                  | Registro de usuario validando email único (`409`).                                                                                                                                       |
+| **Auth / Usuarios** |               `POST`                | `/api/usuarios/login`                     | Autenticación de credenciales (`401` si son inválidas).                                                                                                                                  |
+| **Usuarios**        |                `GET`                | `/api/usuarios/:id/reputacion`            | Promedio e historial de reseñas de un organizador.                                                                                                                                       |
+| **Favoritos**       |      `GET` / `POST` / `DELETE`      | `/api/usuarios/:id/favoritos(/:eventoId)` | Gestión de eventos favoritos del usuario.                                                                                                                                                |
+| **Categorías**      |           `GET` / `POST`            | `/api/categorias`                         | Listado y creación de categorías.                                                                                                                                                        |
+| **Eventos**         |                `GET`                | `/api/eventos`                            | Búsqueda, filtros (`texto`, `categoriaIds`, `precioMin/Max`, `soloFuturos`, `soloConCupo`, `organizadorId`), ordenamiento (`precio`, `fecha`, `puntaje`) y paginación (`page`, `limit`). |
+| **Eventos**         |           `GET` / `POST`            | `/api/eventos(/:id)`                      | Detalle enriquecido (con reputación) y publicación de eventos futuros.                                                                                                                   |
+| **Ventas**          |                `GET`                | `/api/eventos/:eventoId/compras`          | Métricas financieras/ocupación, compras por estado y cupos por tipo (Organizador).                                                                                                       |
+| **Compras**         |                `GET`                | `/api/compras`                            | Compras por `compradorId`, por `eventoId` o bandeja del organizador (`organizadorId` + `soloConMensajes=true`).                                                                          |
+| **Compras**         | `GET` / `POST` / `PATCH` / `DELETE` | `/api/compras(/:id)`                      | Detalle, reserva con descuento de cupo, pago/check-in y cancelación con reembolso.                                                                                                       |
+| **Chat**            |           `GET` / `POST`            | `/api/compras/:id/mensajes`               | Historial y envío de mensajes restringido a comprador y organizador (`403`).                                                                                                             |
+| **Reseñas**         |           `GET` / `POST`            | `/api/resenias`                           | Consulta por evento/organizador y creación de reseñas sobre compras `UTILIZADA`.                                                                                                         |
+
+---
+
+## ⚙️ Instalación y Ejecución Local
+
+### Requisitos previos
+
+- **Node.js** `v20+` (recomendado `v22+`) y `npm`.
+
+### 1. Clonar el repositorio
+
+```bash
+git clone <url-del-repositorio>
+cd 2026-2C-lu-sa-TPI-Rabaglia-Sabrina
+```
+
+### 2. Levantar el Backend
+
+```bash
+cd backend
+npm install
+npm run dev
+```
+
+- API disponible en: `http://localhost:3000/api`
+- Swagger UI en: `http://localhost:3000/api-docs`
+
+### 3. Levantar el Frontend (en una segunda terminal)
+
 ```bash
 cd frontend
 npm install
-```
-
-### 2. Configurar la IP local en `.env`
-Para probar en un teléfono físico con **Expo Go**, `localhost` apunta al propio teléfono. Por eso el archivo `frontend/.env` define la IP LAN de la computadora donde corre el backend:
-```env
-EXPO_PUBLIC_API_URL=http://10.15.31.38:3000
-```
-*(Si cambiás de red Wi-Fi, actualizá esa IP por la IPv4 que muestre `ipconfig`. En emulador Android hace fallback automático a `http://10.0.2.2:3000` y en iOS/Web a `http://localhost:3000`).*
-
-### 3. Iniciar Expo
-```bash
-cd frontend
 npx expo start
 ```
-Escaneá el código QR con la app **Expo Go** (o presioná `a` para abrir en emulador Android / `w` para Web).
 
-### 4. Ejecutar pruebas del Frontend (Jest + React Native Testing Library)
-El frontend incluye **22 pruebas automatizadas** en 4 suites (`frontend/__tests__/`):
-```bash
-cd frontend
-npm test
-```
-- `formato.test.js`: formateo de moneda ARS, fechas `es-AR`, cálculo de días restantes y configuración de los 5 estados de compra.
-- `clienteApi.test.js`: construcción de URLs con query params, endpoints de eventos/compras/usuarios y manejo de `ErrorApi` (HTTP y red).
-- `componentesEventos.test.jsx`: pruebas de interacción en `TarjetaEvento`, `ChipsCategorias`, `SelectorTipoEntrada`, `SelectorCantidad` y `BarraCupo`.
-- `componentesCompras.test.jsx`: pruebas de `InsigniaEstado`, `PastillaDiasFaltantes`, `EstrellasPuntaje`, `BurbujaMensaje` y `EntradaChat`.
+Desde la consola de Expo podés abrir la app en:
+
+- **Web:** presionar `w` (`http://localhost:8081`)
+- **Android Emulator:** presionar `a`
+- **Dispositivo físico (Expo Go):** escanear el QR en la misma red Wi-Fi _(la URL del backend se resuelve automáticamente desde la IP LAN de Metro; opcionalmente puede definirse `EXPO_PUBLIC_API_URL` en `frontend/.env`)_.
 
 ---
 
-## 🧪 Ejecución de Pruebas Automatizadas
+## 🧪 Pruebas Automatizadas y Calidad
 
-El backend cuenta con **30 pruebas automatizadas** distribuidas en 4 suites que verifican el modelo de dominio, los repositorios en memoria, la capa de servicios y los endpoints HTTP de la API REST:
+El proyecto cuenta con **53 tests automatizados** en 9 suites que validan desde las invariantes de dominio hasta los componentes interactivos de React Native:
 
 ```bash
+# Backend — 30 tests (4 suites: domain, repositories, services, api)
 cd backend
 npm test
+
+# Frontend — 23 tests (5 suites: formato, clienteApi, componentesEventos, componentesCompras, selectorFechaCalendario)
+cd frontend
+npm test -- --watchAll=false
 ```
 
-- `tests/domain.test.js`: pruebas unitarias de entidades, cálculo de precios, cupos, estados, cancelaciones, mensajes y reseñas.
-- `tests/repositories.test.js`: pruebas de persistencia en memoria, búsquedas filtradas y carga del `seed`.
-- `tests/services.test.js`: pruebas de orquestación de todos los casos de uso y reglas de autorización.
-- `tests/api.test.js`: pruebas de integración extremo a extremo sobre las rutas Express, validaciones Zod (`400`), recursos inexistentes (`404`), conflictos de negocio (`409`) y Swagger (`200`).
+### Auditoría Lighthouse (Expo Web)
+
+- **Accesibilidad:** `100 / 100` (contraste WCAG AA, etiquetas `accessibilityLabel`, textos alternativos en imágenes, controles sin anidamiento ilegal de botones).
+- **Buenas Prácticas:** `100 / 100` (cero errores de consola, imágenes optimizadas en WebP).
+- **SEO:** `92 / 100` (`robots.txt`, metadatos HTML y estructura semántica).
 
 ---
 
-## 📡 Resumen de Endpoints de la API REST
+## 🌱 Datos de Prueba Precargados (`seed.js`)
 
-Todos los endpoints pueden probarse en vivo desde **Swagger UI** en `http://localhost:3000/api-docs`.
+Al iniciar el backend se precargan automáticamente **6 categorías**, **7 usuarios**, **12 eventos** (3 páginas completas de 4, incluyendo eventos futuros, 1 evento agotado y 2 finalizados), **11 compras** cubriendo los 5 estados y **4 reseñas**. Todas las cuentas utilizan la contraseña **`123456`**:
 
-| Método | Ruta | Descripción |
-| :--- | :--- | :--- |
-| `GET` | `/api/health` | Verifica el estado del servidor. |
-| `POST` | `/api/seed` | Restaura la base de datos en memoria a los datos iniciales de prueba. |
-| `GET` | `/api/categorias` | Lista todas las categorías de eventos. |
-| `POST` | `/api/categorias` | Crea una nueva categoría. |
-| `GET` | `/api/usuarios` | Lista todos los usuarios registrados. |
-| `GET` | `/api/usuarios/:id` | Obtiene el detalle de un usuario por su ID. |
-| `POST` | `/api/usuarios` | Registra un nuevo usuario. |
-| `GET` | `/api/usuarios/:id/reputacion` | Obtiene el puntaje promedio e historial de reseñas de un organizador. |
-| `GET` | `/api/usuarios/:id/favoritos` | Lista los eventos favoritos de un usuario. |
-| `POST` | `/api/usuarios/:id/favoritos` | Agrega un evento a favoritos (`{ eventoId }`). |
-| `DELETE` | `/api/usuarios/:id/favoritos/:eventoId` | Quita un evento de los favoritos del usuario. |
-| `GET` | `/api/eventos` | Busca, filtra (`texto`, `categoriaId`, `categoriaIds`, `organizadorId`, `precioMin`, `precioMax`, `soloFuturos`, `soloConCupo`), ordena (`ordenarPor=precio\|fecha\|puntaje`, `direccion=asc\|desc`) y pagina (`page`, `limit`) eventos. |
-| `GET` | `/api/eventos/:id` | Obtiene el detalle de un evento incluyendo cupo disponible, indicador `agotado`, puntaje y reseñas previas del organizador. |
-| `POST` | `/api/eventos` | Publica un nuevo evento futuro con sus tipos de entrada, precios y cupos. |
-| `GET` | `/api/eventos/:eventoId/compras` | **(Vista Organizador)** Devuelve métricas (`recaudacionTotal`, `entradasVendidas`, `capacidadTotal`, `porcentajeOcupacion`), las compras agrupadas por estado y los cupos disponibles por tipo de entrada. |
-| `GET` | `/api/compras` | Lista compras filtrando por `compradorId` (*Mis Compras*) o por `eventoId` y `organizadorId`. |
-| `GET` | `/api/compras/:id` | Obtiene el detalle de una compra, su historial de estados, días faltantes y mensajes. |
-| `POST` | `/api/compras` | Realiza una compra de entradas validando y descontando el cupo disponible. |
-| `PATCH` | `/api/compras/:id` | Actualiza el estado de una compra (`CONFIRMADA`, `UTILIZADA`, `REEMBOLSADA`, etc.). |
-| `DELETE` | `/api/compras/:id` | Cancela y reembolsa una compra reintegrando el cupo (si no fue `UTILIZADA` y el evento aún no ocurrió). |
-| `GET` | `/api/compras/:id/mensajes` | Lista los mensajes del chat de una compra. |
-| `POST` | `/api/compras/:id/mensajes` | Envía un mensaje en el chat de la compra (solo comprador u organizador). |
-| `GET` | `/api/resenias` | Lista reseñas filtrando opcionalmente por `eventoId` u `organizadorId`. |
-| `POST` | `/api/resenias` | Registra una calificación numérica (`1` a `5`) y comentario sobre una compra en estado `UTILIZADA`. |
-
----
-
-## 🌱 Datos Iniciales en Memoria (`seed.js`)
-
-Al iniciar el servidor se cargan automáticamente datos de prueba con UUIDs determinísticos para facilitar las pruebas desde Swagger o desde la aplicación mobile:
-
-### Usuarios de Prueba
-| Rol habitual en Demo | Nombre | UUID (`id`) |
-| :--- | :--- | :--- |
-| **Organizador** | Martín Productor | `22222222-2222-4222-8222-222222222201` |
-| **Organizador** | Sofía Innovación | `22222222-2222-4222-8222-222222222202` |
-| **Compradora** | Lucía Gómez | `22222222-2222-4222-8222-222222222203` |
-| **Comprador** | Mateo Fernández | `22222222-2222-4222-8222-222222222204` |
-
-### Eventos Precargados
-| Evento | Categoría | Estado Temporal | UUID (`id`) |
-| :--- | :--- | :--- | :--- |
-| **BA Rock Festival 2027** | Recitales | Futuro (+15 días) | `44444444-4444-4444-8444-444444444401` |
-| **Noche de Stand Up & Comedia** | Teatro | Futuro (+7 días) | `44444444-4444-4444-8444-444444444402` |
-| **AI & Software Summit** | Conferencias | Futuro (+30 días) | `44444444-4444-4444-8444-444444444403` |
-| **Acústico Íntimo de Invierno** | Recitales | Finalizado (-20 días) | `44444444-4444-4444-8444-444444444404` |
-
-### Compras Precargadas
-| Comprador | Evento | Estado Inicial | UUID (`id`) |
-| :--- | :--- | :--- | :--- |
-| Lucía Gómez | BA Rock Festival 2027 | `CONFIRMADA` (con chat activo) | `55555555-5555-4555-8555-555555555501` |
-| Mateo Fernández | AI & Software Summit | `PENDIENTE` | `55555555-5555-4555-8555-555555555502` |
-| Lucía Gómez | Acústico Íntimo de Invierno | `UTILIZADA` (apta para reseñar) | `55555555-5555-4555-8555-555555555503` |
+| Rol sugerido     | Nombre           | Email                    | Escenarios listos para probar                                                                                             |
+| :--------------- | :--------------- | :----------------------- | :------------------------------------------------------------------------------------------------------------------------ |
+| **Compradora**   | Lucía Gómez      | `lucia@ticketit.com`     | Compras en los 5 estados, evento agotado para mañana, chat activo, y **2 compras `UTILIZADA` listas para calificar**.     |
+| **Comprador**    | Mateo Fernández  | `mateo@ticketit.com`     | Compra `PENDIENTE` lista para pagar y compra `UTILIZADA` lista para reseñar.                                              |
+| **Compradora**   | Valentina Rossi  | `valentina@ticketit.com` | Compra confirmada con consulta enviada al organizador y compra `UTILIZADA` lista para reseñar.                            |
+| **Organizador**  | Martín Productor | `martin@ticketit.com`    | Múltiples eventos publicados, dashboard de ventas con recaudación/cupos y **bandeja de mensajes con consulta pendiente**. |
+| **Organizadora** | Sofía Innovación | `sofia@ticketit.com`     | Eventos de conferencias, festivales y gastronomía con métricas activas.                                                   |
+| **Organizador**  | Diego Deportes   | `diego@ticketit.com`     | Evento agotado (`Final Liga Metropolitana de Básquet`) y evento pasado (`Maratón 10K`).                                   |
